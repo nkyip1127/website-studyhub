@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyHub - Study Room</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-logo">
+            <span class="logo-icon">📚</span>
+            <span class="logo-text">StudyHub</span>
+        </div>
+        <div class="nav-menu">
+            <a href="home.html" class="nav-link">
+                <span class="nav-icon">🏠</span>
+                <span>Home</span>
+            </a>
+            <a href="study-room.html" class="nav-link active">
+                <span class="nav-icon">📖</span>
+                <span>Study Room</span>
+            </a>
+            <a href="resource-hub.html" class="nav-link">
+                <span class="nav-icon">📁</span>
+                <span>Resource Hub</span>
+            </a>
+            <a href="leaderboard.html" class="nav-link">
+                <span class="nav-icon">🏆</span>
+                <span>Leaderboard</span>
+            </a>
+            <a href="friends.html" class="nav-link">
+                <span class="nav-icon">👥</span>
+                <span>Friends</span>
+            </a>
+            <a href="settings.html" class="nav-link">
+                <span class="nav-icon">⚙️</span>
+                <span>Settings</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="room-interface">
+            <div class="room-header">
+                <div class="room-title" id="roomTitle">Study Room</div>
+                <div class="room-info" id="roomInfo"></div>
+            </div>
+
+            <div class="room-stats">
+                <div class="room-stat">
+                    <div class="room-stat-label">Total Study Time in Room</div>
+                    <div class="room-stat-value" id="roomStudyTime">1h 45m</div>
+                </div>
+                <div class="room-stat">
+                    <div class="room-stat-label">Room Created</div>
+                    <div class="room-stat-value" id="roomCreatedTime">10h 03m</div>
+                </div>
+            </div>
+
+            <div class="participants-grid" id="participantsGrid"></div>
+
+            <button class="leave-btn" onclick="leaveStudyRoom()">Leave</button>
+        </div>
+    </div>
+
+    <!-- Alert Notification -->
+    <div id="studyRoomAlert" class="alert-notification">
+        <div class="alert-message">You have been in this study room for 50 minutes. Are you still here?</div>
+        <button class="alert-confirm-btn" onclick="confirmStillHere()">Confirm</button>
+    </div>
+
+    <div id="notification" class="notification"></div>
+    <script src="app.js"></script>
+    <script>
+        // Load room data
+        window.onload = function() {
+            // Ensure data is initialized
+            if (typeof initMockData === 'function') {
+                initMockData();
+            }
+            
+            const roomData = JSON.parse(sessionStorage.getItem('currentRoom') || '{}');
+            if (roomData.id) {
+                document.getElementById('roomTitle').textContent = roomData.name;
+                document.getElementById('roomCreatedTime').textContent = roomData.createdTime + ' ago';
+                
+                const roomInfo = document.getElementById('roomInfo');
+                roomInfo.innerHTML = `
+                    <div>Topic: ${roomData.topic || 'No topic'}</div>
+                    <div class="room-id-section">
+                        <span>Room ID: <strong>${roomData.id}</strong></span>
+                        <button class="copy-btn" onclick="copyRoomId('${roomData.id}')">Copy</button>
+                    </div>
+                `;
+                
+                if (roomData.password) {
+                    roomInfo.innerHTML += `
+                        <div class="room-password-section">
+                            <span>Password: <strong>${roomData.password}</strong></span>
+                            <button class="copy-btn" onclick="copyRoomPassword('${roomData.password}')">Copy</button>
+                        </div>
+                    `;
+                }
+                
+                // Generate participants (mock data) - include current user
+                const participantsGrid = document.getElementById('participantsGrid');
+                participantsGrid.innerHTML = '';
+                const participantCount = roomData.participants || 1;
+                // Access currentUser from app.js
+                let currentUsername = 'John Doe';
+                try {
+                    if (typeof currentUser !== 'undefined' && currentUser.username) {
+                        currentUsername = currentUser.username;
+                    }
+                } catch(e) {
+                    // Fallback to default
+                }
+                
+                // Helper function to get icon abbreviation
+                function getIconAbbr(name) {
+                    const parts = name.split(' ');
+                    if (parts.length >= 2) {
+                        return (parts[0][0] + parts[1][0]).toUpperCase();
+                    }
+                    return name.substring(0, 2).toUpperCase();
+                }
+                
+                // Mock participant names
+                const participantNames = [currentUsername, 'Alice Chen', 'Bob Zhang', 'Charlie Wong', 'Diana Lee', 'Eric Liu', 'Fiona Tan', 'George Wang', 'Helen Ng', 'Ivan Chan', 'Julia Ho', 'Kevin Ma', 'Lisa Wu', 'Mike Chen', 'Nancy Li', 'Oscar Zhang', 'Peter Wang', 'Quinn Liu', 'Rachel Tan', 'Steve Ho'];
+                
+                for (let i = 0; i < 20; i++) {
+                    const participantBlock = document.createElement('div');
+                    if (i < participantCount) {
+                        participantBlock.className = 'participant-block';
+                        const name = participantNames[i] || `User ${i + 1}`;
+                        const iconAbbr = getIconAbbr(name);
+                        participantBlock.innerHTML = `
+                            <div class="participant-icon" style="width: 50px; height: 50px; border-radius: 50%; background-color: #1565C0; color: white; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 16px; margin: 0 auto 10px;">${iconAbbr}</div>
+                            <div class="participant-name">${name}</div>
+                            <div class="participant-time">1h 30m</div>
+                        `;
+                    } else {
+                        participantBlock.className = 'participant-block empty';
+                    }
+                    participantsGrid.appendChild(participantBlock);
+                }
+                
+                // Start timer for alert notification
+                startStudyRoomTimer();
+            } else {
+                window.location.href = 'study-room.html';
+            }
+        };
+        
+        function leaveStudyRoom() {
+            if (confirm('Are you sure you want to leave this study room?')) {
+                sessionStorage.removeItem('currentRoom');
+                window.location.href = 'study-room.html';
+            }
+        }
+    </script>
+</body>
+</html>
+
